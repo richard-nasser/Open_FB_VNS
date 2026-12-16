@@ -8,3 +8,12 @@ __pycache__/
 
 _archive/
 .vscode/
+
+# Python environments and downloaded datasets (re-downloadable; some are 100 MB+)
+.venv/
+venv/
+Data validation/data/
+
+# Teleplot / serial-capture session dumps (generated output)
+*.teleplot
+*.teleplot.csv
