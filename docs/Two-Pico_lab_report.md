@@ -65,7 +65,7 @@ Pico A knows the truth and Pico B has to infer it. Only EKG samples and, for plo
 | Two boards | One board running both | The estimator sees only an EKG stream, as a real device would, so it can't read shared variables. |
 | One-way UART | Another bus | UART is a hardware peripheral, so neither processor toggles pins to send bits. It carries any byte format, so truth values can ride along. |
 | Binary frames | Text lines | A frame is 5 bytes per sample, about 43% of what 115200 baud carries. A text line per sample is about 10 bytes, near the link's limit. |
-| ARM cores | RISC-V cores | Each sample calls cosf and sinf 40 times, and the Cortex-M33 has a single-precision FPU. Per-sample time fell from 2.04 ms to 1.05 ms. |
+| ARM cores | RISC-V cores | Each sample calls cosf and sinf 40 times, and the Cortex-M33 has a single-precision FPU. The sample period fell from 2.04 ms to 1.05 ms, which is about 1.04 ms of work per sample down to about 0.05 ms. |
 | 40 harmonics | 99, as in the source paper | 40 gives a recognizable EKG inside the 1 ms sample budget. |
 | Hardware debounce | Software lockout | Two 0.1 uF capacitors on the encoder. The lockout code is still in the source, commented out. |
 
@@ -154,7 +154,7 @@ Before every beat, after A updates, the arousal map's T and U shift is applied t
 
 > s(t) = a0 + Σ (k = 1 to 40) [ Ak · cos(ωk · t) + Bk · sin(ωk · t) ],    ωk = 2πk / T
 
-I chose 40 harmonics over the paper's 99 because 40 gives a visibly recognizable EKG well inside the 1 ms sample budget. Each sample costs 40 calls each to `cosf` and `sinf`, so I built for the Pico 2's ARM Cortex-M33 cores, which have a single-precision FPU, instead of its RISC-V cores. Earlier versions took about 2.04 ms per sample on RISC-V and about 1.05 ms on ARM, measured by reading the sample rate in Teleplot. [Confirm: does the final loop hold 1 kHz? The 1.05 ms figure predates the loop that schedules each sample on an absolute 1 ms clock.]
+I chose 40 harmonics over the paper's 99 because 40 gives a visibly recognizable EKG well inside the 1 ms sample budget. Each sample costs 40 calls each to `cosf` and `sinf`, so I built for the Pico 2's ARM Cortex-M33 cores, which have a single-precision FPU, instead of its RISC-V cores. I measured the sample period in Teleplot while each sample still ended in a fixed 1 ms sleep: about 2.04 ms on RISC-V and about 1.05 ms on ARM. Subtracting the sleep, the work per sample was about 1.04 ms on RISC-V, which is over budget, and about 0.05 ms on ARM. The loop now waits for the next absolute 1 ms tick with `sleep_until`, so it holds 1 kHz as long as one sample's work stays under 1 ms. I added the noise generators after those measurements and have not re-measured the final rate (see Results still to come).
 
 ### Noise
 
@@ -176,7 +176,7 @@ The samples use 5 bytes per millisecond, about 43% of the 11.52 kB/s that 115200
 
 ## Pico B: the estimator
 
-Pico B reads the UART stream, finds each R peak, averages the last ten beat intervals into a heart rate, and inverts the arousal map to report a level from 1 to 10. [Confirm this section matches the firmware you demonstrated; it follows the `Pico_Stim.c` listing.]
+Pico B reads the UART stream, finds each R peak, averages the last ten beat intervals into a heart rate, and inverts the arousal map to report a level from 1 to 10.
 
 ### Frame parsing
 
@@ -230,17 +230,17 @@ Six things changed during the build.
 | First attempt | What went wrong | What I changed to |
 | --- | --- | --- |
 | 5 ms software lockout to debounce the encoder | It was a stopgap until the capacitors arrived from the lab | A 0.1 uF capacitor on each encoder output; the lockout is commented out |
-| Firmware built for the RISC-V cores | About 2.04 ms per sample, too slow for a 1 ms sample period | The ARM Cortex-M33 build, about 1.05 ms per sample |
+| Firmware built for the RISC-V cores | The simulator ran at about half speed: about 1.04 ms of work per sample, so the loop took 2.04 ms with its 1 ms sleep | The ARM Cortex-M33 build, about 0.05 ms of work per sample, in a loop that waits for an absolute 1 ms tick |
 | 99 harmonics, as in the source paper | More computation per sample than a recognizable EKG needs | 40 harmonics |
-| Text lines over the UART, one per sample [confirm] | About 10 bytes per sample, close to what 115200 baud carries | Binary frames, 5 bytes per sample |
-| A weighted score of z-scored heart rate and RMSSD [confirm why] | Replaced; the old struct is still in the source, commented out | A heart-rate-only level that inverts the arousal map |
-| First link test [confirm] | Pico B showed nothing on GP1 because the receive code used the wrong UART instance | UART0 on both boards, since GP0 and GP1 belong to UART0 |
+| Text lines over the UART, one per sample | About 10 bytes per sample (`ecg:%.3f`), which at 1000 samples per second nearly fills the 11.52 kB/s that 115200 baud carries | Binary frames, 5 bytes per sample |
+| A weighted score of z-scored heart rate and RMSSD | Dropped before the demo build in favor of inverting the arousal map directly. The old struct is still in the source, commented out | A heart-rate-only level that inverts the arousal map |
+| First link test | Both programs used UART1, but the wires were on GP0 and GP1, which belong to UART0, so Pico B printed "nothing on GP1". An old build was also still on Pico B | UART0 on both boards, and a fresh build on Pico B |
 
-[Edit these three lessons into your own words.]
+Three lessons I took from it:
 
-- Measure the cost of one sample before committing to a 1 ms budget. Changing the core mattered more than tuning code.
-- Test a new link with a plain receiver before building on it. A silent port is quick to find when nothing else is running.
-- Hardware does some jobs better than software. Two capacitors handle the encoder bounce, so no debounce code runs on the board.
+- Measure the work per sample, not only the sample rate. The sleep in my loop hid that the RISC-V build needed over a millisecond per sample, and switching cores fixed it without tuning any code.
+- Test a new link with a plain receiver before building on it. My first test printed nothing, and the cause was a UART mismatch plus a stale build on the board.
+- Let hardware do what it can. Two 0.1 uF capacitors handle the encoder bounce, so no debounce code runs on the board. The 5 ms software lockout was only a stopgap until the capacitors came in.
 
 ## Status and what comes next
 
@@ -252,7 +252,7 @@ I haven't measured how well the estimator tracks the truth, so this draft makes 
 
 - how often the estimated level matches the hidden truth level, and how often it is within one level;
 - how many seconds the estimate lags after a step in the dial setting;
-- the simulator's real sample rate against the 1 kHz target;
+- the simulator's real sample rate, with the noise generators running, against the 1 kHz target;
 - screenshots of the live plots and EKG traces at low and high arousal.
 
 ### Next steps
@@ -274,12 +274,12 @@ This is a course project and a bench simulator, not a medical device. Source cod
 5. Huo J, Quan SF, Roveda J, Li A. Coupling analysis of heart rate variability and cortical arousal using a deep learning algorithm. PLoS ONE 2023;18(4):e0284167. [doi:10.1371/journal.pone.0284167](https://doi.org/10.1371/journal.pone.0284167)
 6. Tamar MA, Al-Sulaifanie AK. Modular time-domain ECG synthesis using Fourier series. Zanin J Sci Eng 2026;2(2):1-18. [doi:10.64362/zjse.210](https://doi.org/10.64362/zjse.210) (CC BY-NC-SA 4.0)
 7. Fisher B, DesMarteau JA, Koontz EH, Wilks SJ, Melamed SE. Responsive vagus nerve stimulation for drug resistant epilepsy: a review of new features and practical guidance for advanced practice providers. Front Neurol 2021;11:610379. [doi:10.3389/fneur.2020.610379](https://doi.org/10.3389/fneur.2020.610379)
-8. LivaNova. AspireSR FAQs for physicians. [livanova.com](https://www.livanova.com/epilepsy-vnstherapy/en-us/hcp/products/aspiresr-faqs) [add date accessed]
+8. LivaNova. AspireSR FAQs for physicians. [livanova.com](https://www.livanova.com/epilepsy-vnstherapy/en-us/hcp/products/aspiresr-faqs). Accessed December 25, 2026.
 
 ### Credits
 
 - Raspberry Pi Pico C/C++ SDK for the board libraries.
-- Teleplot, a VS Code extension, for live plotting of Pico B's serial output. [Add its link.]
+- [Teleplot](https://github.com/nesnes/teleplot), a VS Code extension, for live plotting of Pico B's serial output.
 - The rotary encoder interrupt approach comes from Group Lab 2 in ECE 5730.
-- The EKG synthesis method is from reference 6, implemented from the paper's description. [Confirm no code was copied.]
+- The EKG synthesis method is from reference 6, implemented from the paper's equations.
 - Raspberry Pi and Pico are trademarks of Raspberry Pi Ltd. AspireSR is a LivaNova product name, used here only to describe existing closed-loop VNS.
