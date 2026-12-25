@@ -3,6 +3,8 @@ Closed-loop vagus-nerve-stimulation **simulator** on two RP2040 Pico boards (ECE
 Pico A simulates EKG + blood pressure from a hidden arousal parameter C. Pico B classifies arousal, maps goal/intensity to simulated
 stimulation parameters, and shows it all on VGA.
 
+**Lab report:** [Two-Pico arousal simulator and estimator](docs/Two-Pico_lab_report.md) describes the build as completed (portfolio draft).
+
 ## At the bench: do this
 1. Open **`LAB_NOTEBOOK.ipynb`**, Section 1. It is an ordered bring-up checklist with `Result:` lines to fill in.
 2. Each step has a ready-to-flash program in `firmware/bringup/`. Wiring is in `docs/wiring.md`.
