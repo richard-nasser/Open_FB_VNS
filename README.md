@@ -1,42 +1,62 @@
-# VNS Solo Lab: start here
-Closed-loop vagus-nerve-stimulation **simulator** on two RP2040 Pico boards (ECE 5730 final project; see `docs/ECE_Final_Proposal.pdf`).
-Pico A simulates EKG + blood pressure from a hidden arousal parameter C. Pico B classifies arousal, maps goal/intensity to simulated
-stimulation parameters, and shows it all on VGA.
+# Open_FB_VNS: two-Pico arousal simulator and estimator
 
-**Lab report:** [Two-Pico arousal simulator and estimator](docs/Two-Pico_lab_report.md) describes the build as completed (portfolio draft).
+My ECE 5730 (Cornell, Fall 2026) final project: two Raspberry Pi Pico 2 (RP2350) boards that stand in for the sensing half of a closed-loop vagus nerve stimulation (VNS) device.
 
-## At the bench: do this
-1. Open **`LAB_NOTEBOOK.ipynb`**, Section 1. It is an ordered bring-up checklist with `Result:` lines to fill in.
-2. Each step has a ready-to-flash program in `firmware/bringup/`. Wiring is in `docs/wiring.md`.
-3. When all four bring-up steps pass, flash `pico_a` and `pico_b` (skeletons), then port the algorithms from the notebook.
+- **Pico A (`pico_sim`)** plays the patient. A hidden arousal state drifts around a setpoint that I turn with a rotary encoder. Each heartbeat it maps that arousal to heart rate, variability and T/U-wave timing, synthesizes an EKG with power-line and muscle-like noise, and streams it at a 1 kHz sample rate.
+- **Pico B (`Pico_Stim`)** plays the device. It sees only the EKG samples over a one-way UART, finds R peaks with an adaptive threshold, averages ten beats into a heart rate, and reports an arousal level from 1 to 10. Teleplot shows that level next to the hidden truth.
 
-## What is in the folder
-| Path | What it is | State |
-|---|---|---|
-| `LAB_NOTEBOOK.ipynb` | Section 1 lab log + checklist; Sections 2-5 Python prototypes of the generator, feature extractor, classifier, stimulation mapping; Section 6 open decisions | Prototypes run end to end |
-| `firmware/bringup/` | `uart_tx`, `uart_rx`, `encoder_test` (A and B builds), `vga_test` | Written, not yet built on your machine |
-| `firmware/pico_a/`, `firmware/pico_b/` | Real firmware skeletons: timers, UART link, encoders, kill switch, dual-core split, VGA dashboard layout | Plumbing done; signal generation, DSP, classifier, stimulation mapping are `TODO` |
-| `firmware/common/` | `board_config.h` (all pins), `link_protocol.h` (7-byte packet), `encoder.h` (quadrature decoder) | Shared by every program |
-| `firmware/third_party/` | Hunter Adams VGA driver + Bruce Land protothreads header copied from your galton project, with `ATTRIBUTION.md` | Cite in the report |
-| `docs/` | Proposal PDF, `wiring.md`, `references_and_reading.md` | |
-| `logs/` | Drop serial captures and photos here | empty |
-| `Simulator pico/` | Python-only scratch: `MathNBforSynthesis.ipynb` (Fourier ECG synthesis math) and `sampling.py` (imported by that notebook). Not firmware | Active |
-| `_archive/` | Old Lab 2 template, its build output, duplicate VGA/SDK files, Hunter Adams demos clone. See `_archive/WHAT_IS_HERE.md` | Parked, nothing deleted |
+**Lab report:** [Two-Pico arousal simulator and estimator](docs/Two-Pico_lab_report.md) has the design, wiring, equations and what did not work.
 
-## Building
-Open `firmware/` in VS Code with the Raspberry Pi Pico extension and use **Import Project**, choosing the ARM toolchain.
-Targets: `bringup_uart_tx`, `bringup_uart_rx`, `bringup_enc_a`, `bringup_enc_b`, `bringup_vga`, `pico_a`, `pico_b`.
-Hold BOOTSEL while plugging in, then drag the `.uf2` from `build/` onto the `RPI-RP2` drive.
+This is a course project and a bench simulator, not a medical device. It has no stimulation output.
 
-**Board:** your boards are Pico 2 (RP2350), so `firmware/CMakeLists.txt` sets `PICO_BOARD pico2`. For a plain Pico (RP2040), change that one line to `pico`.
+## What is in the repo
 
-## Design choices already baked in (change if you disagree; details in notebook Section 6)
-- One-way A -> B link on `uart1` (GP8 -> GP9), 115200 baud, 250 samples/s, 7-byte packets, signals only. B never sees C.
-- True C is printed on A's USB serial so B's classification can be scored offline.
-- `printf` uses USB serial; hardware UART stdio is disabled so it cannot collide with the link.
-- Core 0 (B): receive + DSP + classify. Core 1 (B): encoders, stimulation parameters, VGA.
-- Encoders polled at 2 kHz from a timer; kill switch is momentary.
+| Path | What it is |
+| --- | --- |
+| `pico_sim/` | Pico A firmware. `pico_sim.c` has the encoder interrupt, the arousal drift, the main loop and the UART frames. `samplerender.h` has the EKG synthesis and the noise. `arousal_map.h` maps arousal to heart rate, variability and T/U shift. `wave.h` holds the wave table. |
+| `Pico_Stim/` | Pico B firmware: frame parser, R-peak detector, heart rate and level, Teleplot output. |
+| `docs/` | The lab report and its schematic, and the course proposal PDF. |
+| `pico_sim/Plan simulator pico/` | Python scratch work for the Fourier EKG synthesis math (`MathNBforSynthesis.ipynb`). Not firmware. |
+| `Data validation/` | In-progress notebook that will test feature extraction on real, noisy EKG. It is not finished. |
+| `firmware/`, `logs/` | Early planning skeleton and a placeholder. See the note below. |
 
-## Caveats
-- The firmware was syntax-checked against stub headers but **never compiled with the real Pico SDK or run on hardware**. Expect to fix small errors in step 1 of the checklist.
-- Simulator constants (HR/RMSSD/SBP/PAT mappings, population spreads, band edges) are placeholders, not literature values.
+`firmware/` is my first plan, which had a VGA dashboard, a blood-pressure signal, a different UART and 250 samples per second. The final build replaced it with `pico_sim/` and `Pico_Stim/`, so `firmware/`, `docs/wiring.md` and `docs/references_and_reading.md` describe the early plan, not the finished project. The VGA driver files in `firmware/third_party/` are Hunter Adams's and Bruce Land's course code, credited in `firmware/third_party/ATTRIBUTION.md`.
+
+## Wiring
+
+The full table and schematic are in the lab report. In short:
+
+| Connection | From | To |
+| --- | --- | --- |
+| Data (UART0, 115200 baud) | Pico A GP0 (TX) | Pico B GP1 (RX) |
+| Encoder A and B | Encoder | Pico A GP14 and GP15, each with 0.1 uF to ground |
+| Power | Pico B VSYS and GND | Pico A VSYS and GND |
+
+Pico B's USB cable powers both boards and carries its serial output to the laptop.
+
+## Build and run
+
+Each folder is its own Pico SDK project. The CMake files set SDK 2.3.1 and `PICO_BOARD pico2`, with USB serial on and UART serial off.
+
+1. In VS Code with the Raspberry Pi Pico extension, open `pico_sim/` and build it. Hold BOOTSEL while plugging in the board, then copy the `.uf2` from `build/` to the drive that appears.
+2. Do the same for `Pico_Stim/`.
+3. Wire the boards as above and power them from Pico B's USB cable.
+4. Open Pico B's USB serial port with the Teleplot extension. It plots `hr`, `rmssd`, `level`, `C`, `A`, `truth` and `ecg`. If the link is silent, Pico B prints "nothing on GP1".
+
+## Status
+
+The boards run together: the dial steers the hidden arousal, Pico A streams the EKG, and Pico B reports a level. I have not measured how well the estimate tracks the truth, and I have not re-measured the simulator's sample rate with the noise running. The report's "Results still to come" section lists what is left to measure.
+
+## Next steps
+
+- Convert the level to a z-scored combination of heart rate and variability (RMSSD), and tune it on real EKG data.
+- Finish the data-validation notebook.
+- Measure the estimator's accuracy and lag, and the simulator's real sample rate.
+
+## Credits
+
+- The arousal map (`pico_sim/arousal_map.h`) was written by Claude, Anthropic's AI assistant, from the papers cited in the report. Claude also checked the Fourier-synthesis math in my notebook and helped fix the peak detector and the loop timing.
+- The EKG synthesis follows [Tamar and Al-Sulaifanie (2026)](https://doi.org/10.64362/zjse.210), implemented from the paper's equations.
+- The encoder interrupt approach comes from Group Lab 2 in ECE 5730.
+- [Teleplot](https://github.com/nesnes/teleplot) for live plotting, and the Raspberry Pi Pico C/C++ SDK.
+- `Data validation/sampling.py` is a sampling helper library that the notebooks import. Its source and license are still to be confirmed.

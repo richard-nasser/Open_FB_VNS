@@ -1,4 +1,4 @@
-# Two-Pico arousal simulator and estimator: solo course capstone
+# Two-Pico arousal simulator and estimator: ECE 5730 final project
 
 Richard Nasser · December 23, 2026
 
@@ -6,7 +6,7 @@ Richard Nasser · December 23, 2026
 
 This project contains one Raspberry Pi Pico 2, which simulates a patient whose heart rate reacts to a hidden arousal parameter, while a second sees only the live EKG and estimates that arousal level.
 
-I built it alone in Fall 2026 for ECE 5730, Cornell's microcontrollers course. It is the sensing half of a closed-loop vagus nerve stimulation (VNS) device. Such a device has to decide from a body signal when to act, and that decision is hard to test without a patient, so the first board plays the patient and the second plays the device.
+This is my individual project for ECE 5730, Cornell's microcontrollers course, in Fall 2026. Claude, Anthropic's AI assistant, wrote part of the code, as credited at the end. It is the sensing half of a closed-loop vagus nerve stimulation (VNS) device. Such a device has to decide from a body signal when to act, and that decision is hard to test without a patient, so the first board plays the patient and the second plays the device.
 
 Pico A, the simulator, lets a hidden arousal state drift on its own around a setpoint that I turn with a rotary dial. On every heartbeat it converts that arousal into heart rate, beat-to-beat variability and T/U-wave timing, synthesizes the EKG, adds power-line and muscle-like noise, and streams the result at a 1 kHz sample rate. Pico B, the estimator, receives only the EKG samples. It detects each R peak with an adaptive threshold, averages the last ten beats into a heart rate, and reports an arousal level from 1 to 10, which a live plot shows beside the hidden truth. A one-way UART carries the samples and the truth values from A to B, and one USB cable powers both boards and carries Pico B's output to the laptop.
 
@@ -146,6 +146,8 @@ After A updates, the arousal map converts it into three parameters for the next 
 
 Each beat's length gets a random jitter: uniform, zero mean, with a standard deviation of RMSSD divided by the square root of 2, so the jitter produces the target RMSSD. The beat length is also floored at a minimum that shifts with the T and U position.
 
+The map is implemented in `pico_sim/arousal_map.h`, which Claude wrote from references 1 to 5.
+
 ### EKG synthesis
 
 Each heartbeat is built sample by sample as a Fourier series, following the modular method of [Tamar and Al-Sulaifanie](https://doi.org/10.64362/zjse.210). A beat is the sum of seven subwaves. P, T and U are parabolic arches. Q, R, S and SE are straight line segments, where SE returns the trace from the S trough to the baseline. A constant table in `wave.h` gives each subwave its half width, time shift and amplitude.
@@ -225,7 +227,7 @@ Pico B prints Teleplot lines over USB serial: `hr`, `rmssd` and `level` once per
 
 ## What did not work, and what I learned
 
-Six things changed during the build.
+Five things changed during the build.
 
 | First attempt | What went wrong | What I changed to |
 | --- | --- | --- |
@@ -233,7 +235,6 @@ Six things changed during the build.
 | Firmware built for the RISC-V cores | The simulator ran at about half speed: about 1.04 ms of work per sample, so the loop took 2.04 ms with its 1 ms sleep | The ARM Cortex-M33 build, about 0.05 ms of work per sample, in a loop that waits for an absolute 1 ms tick |
 | 99 harmonics, as in the source paper | More computation per sample than a recognizable EKG needs | 40 harmonics |
 | Text lines over the UART, one per sample | About 10 bytes per sample (`ecg:%.3f`), which at 1000 samples per second nearly fills the 11.52 kB/s that 115200 baud carries | Binary frames, 5 bytes per sample |
-| A weighted score of z-scored heart rate and RMSSD | Dropped in favor of inverting the arousal map directly. The old struct is still in the source, commented out | A heart-rate-only level that inverts the arousal map |
 | First link test | Both programs used UART1, but the wires were on GP0 and GP1, which belong to UART0, so Pico B printed "nothing on GP1". An old build was also still on Pico B | UART0 on both boards, and a fresh build on Pico B |
 
 Three lessons I took from it:
@@ -257,13 +258,13 @@ I haven't measured how well the estimator tracks the truth, so this draft makes 
 
 ### Next steps
 
-- Use variability too. RMSSD is already computed, so the level could combine it with heart rate.
+- Convert the level to a z-scored combination of heart rate and variability (RMSSD), which Pico B already computes, and tune it on real EKG data.
 - Estimate how accurate the simulator is. Compare its signal with that of a known excitation and estimate the accuracy of my protocols.
 - Estimate how accurate the estimator is. Run it on a real signal with a known excitation.
 
 ## References and credits
 
-This is a course project and a bench simulator, not a medical device. Source code: https://github.com/richard-nasser/Open_FB_VNS.git
+This is a course project and a bench simulator, not a medical device. Source code: [github.com/richard-nasser/Open_FB_VNS](https://github.com/richard-nasser/Open_FB_VNS)
 
 ### References
 
@@ -282,4 +283,5 @@ This is a course project and a bench simulator, not a medical device. Source cod
 - [Teleplot](https://github.com/nesnes/teleplot), a VS Code extension, for live plotting of Pico B's serial output.
 - The rotary encoder interrupt approach comes from Group Lab 2 in ECE 5730.
 - The EKG synthesis method is from reference 6, implemented from the paper's equations.
+- Claude, Anthropic's AI assistant, wrote the arousal map (`pico_sim/arousal_map.h`) from references 1 to 5. It also checked the Fourier-synthesis math in my design notebook and helped fix the peak detector and the loop timing.
 - Raspberry Pi and Pico are trademarks of Raspberry Pi Ltd. AspireSR is a LivaNova product name, used here only to describe existing closed-loop VNS.

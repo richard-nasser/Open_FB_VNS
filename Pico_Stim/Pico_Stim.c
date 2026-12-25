@@ -57,16 +57,6 @@ typedef struct {
     float rmssd;
 } features_t;
 
-//z scoring
-typedef struct {
-    float hr_mu;
-    float hr_sd;
-    float rm_mu;
-    float rm_sd;
-    float w_hr;
-    float w_rm;
-} score_cfg_t;
-
 //lid calibration
 static volatile float rho = 0.97f;
 static const float alpha = 0.01f;
@@ -186,7 +176,7 @@ static features_t compute_features(const ringbuffer_t *r) {
     return f;
 }
 
-// z scoring and weighted combination
+// level 1 to 10 from heart rate, by inverting the arousal map
 static int arousal_level(float hr) {
     static int level = 0;
     float a = powf(fmaxf(hr - 70.0f, 0.0f)/0.4f + 1.0f, 1.0f/1.56f) - 1.0f;
@@ -201,11 +191,6 @@ int main(void) {
     gpio_set_function(LINK_RX_PIN, GPIO_FUNC_UART);
 
     ringbuffer_t rr = {0};
-    // score_cfg_t cfg = {
-    //     .hr_mu = 70.0f, .hr_sd = 10.0f,
-    //     .rm_mu = 40.0f, .rm_sd = 15.0f,
-    //     .w_hr  = 0.5f,  .w_rm  = -0.5f
-    // };
 
     uint32_t n = 0;
     int count = 0;
