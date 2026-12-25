@@ -233,7 +233,7 @@ Six things changed during the build.
 | Firmware built for the RISC-V cores | The simulator ran at about half speed: about 1.04 ms of work per sample, so the loop took 2.04 ms with its 1 ms sleep | The ARM Cortex-M33 build, about 0.05 ms of work per sample, in a loop that waits for an absolute 1 ms tick |
 | 99 harmonics, as in the source paper | More computation per sample than a recognizable EKG needs | 40 harmonics |
 | Text lines over the UART, one per sample | About 10 bytes per sample (`ecg:%.3f`), which at 1000 samples per second nearly fills the 11.52 kB/s that 115200 baud carries | Binary frames, 5 bytes per sample |
-| A weighted score of z-scored heart rate and RMSSD | Dropped before the demo build in favor of inverting the arousal map directly. The old struct is still in the source, commented out | A heart-rate-only level that inverts the arousal map |
+| A weighted score of z-scored heart rate and RMSSD | Dropped in favor of inverting the arousal map directly. The old struct is still in the source, commented out | A heart-rate-only level that inverts the arousal map |
 | First link test | Both programs used UART1, but the wires were on GP0 and GP1, which belong to UART0, so Pico B printed "nothing on GP1". An old build was also still on Pico B | UART0 on both boards, and a fresh build on Pico B |
 
 Three lessons I took from it:
