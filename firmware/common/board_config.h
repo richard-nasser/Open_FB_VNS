@@ -1,4 +1,4 @@
-// Single source of truth for pin assignments. Keep docs/wiring.md in sync with this file.
+// Pin map for the early planning skeleton in firmware/. The final build's wiring is in docs/wiring.md.
 #pragma once
 
 // ---- A -> B UART link (uart1). Cross the wires: A.TX -> B.RX, and tie grounds together. ----
