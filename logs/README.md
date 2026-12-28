@@ -1,3 +1,3 @@
-Put lab artifacts here: serial-monitor captures (`2026-11-11_uart_rx.txt`), phone photos of the breadboard, scope
-screenshots, VGA photos. Name files `YYYY-MM-DD_what.ext` so they sort in order. The narrative log lives in
-`LAB_NOTEBOOK.ipynb` Section 1.
+# logs
+
+Place for lab artifacts such as serial captures, scope screenshots and photos of the breadboard. Name files `YYYY-MM-DD_what.ext` so they sort in order. Teleplot session dumps (`*.teleplot`, `*.teleplot.csv`) are git-ignored because they are generated output.

@@ -1,0 +1,8 @@
+# Python packages for the notebooks (Data validation/ and pico_sim/Plan simulator pico/).
+# The firmware needs only the Raspberry Pi Pico SDK, not Python.
+numpy>=2.5        # required by sampling.py, per its header
+scipy
+pandas
+matplotlib
+jupyterlab
+ecg_gudb_database # Glasgow University Database loader, used by data_validation.ipynb

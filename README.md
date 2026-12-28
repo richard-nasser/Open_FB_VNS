@@ -13,14 +13,15 @@ This is a course project and a bench simulator, not a medical device. It has no 
 
 | Path | What it is |
 | --- | --- |
-| `pico_sim/` | Pico A firmware. `pico_sim.c` has the encoder interrupt, the arousal drift, the main loop and the UART frames. `samplerender.h` has the EKG synthesis and the noise. `arousal_map.h` maps arousal to heart rate, variability and T/U shift. `wave.h` holds the wave table. |
-| `Pico_Stim/` | Pico B firmware: frame parser, R-peak detector, heart rate and level, Teleplot output. |
-| `docs/` | The lab report, `wiring.md` with the as-built schematic, and the course proposal PDF. |
+| [`pico_sim/`](pico_sim/) | Pico A firmware. `pico_sim.c` has the encoder interrupt, the arousal drift, the main loop and the UART frames. `samplerender.h` has the EKG synthesis and the noise. `arousal_map.h` maps arousal to heart rate, variability and T/U shift. `wave.h` holds the wave table. |
+| [`Pico_Stim/`](Pico_Stim/) | Pico B firmware: frame parser, R-peak detector, heart rate and level, Teleplot output. |
+| [`docs/`](docs/) | The lab report, `wiring.md` with the as-built schematic, and the course proposal PDF. |
 | `pico_sim/Plan simulator pico/` | Python scratch work for the Fourier EKG synthesis math (`MathNBforSynthesis.ipynb`). Not firmware. |
-| `Data validation/` | In-progress notebook that will test feature extraction on real, noisy EKG. It is not finished. |
-| `firmware/`, `logs/` | Early planning skeleton and a placeholder. See the note below. |
+| [`Data validation/`](Data%20validation/) | In-progress notebook that will test feature extraction on real, noisy EKG. It is not finished. |
+| [`firmware/`](firmware/), [`logs/`](logs/) | Early planning skeleton (superseded) and a placeholder for lab captures. |
+| `requirements.txt` | Python packages for the notebooks. The firmware needs only the Pico SDK. |
 
-`firmware/` is my first plan, which had a VGA dashboard, a blood-pressure signal, a different UART and 250 samples per second. The final build replaced it with `pico_sim/` and `Pico_Stim/`, so `firmware/` and `docs/references_and_reading.md` describe the early plan, not the finished project. The VGA driver files in `firmware/third_party/` are Hunter Adams's and Bruce Land's course code, credited in `firmware/third_party/ATTRIBUTION.md`.
+`firmware/` is my first plan, which had a VGA dashboard, a blood-pressure signal, a different UART and 250 samples per second. The final build replaced it with `pico_sim/` and `Pico_Stim/`, so `firmware/` is kept only for history.
 
 ## Wiring
 
@@ -53,10 +54,18 @@ The boards run together: the dial steers the hidden arousal, Pico A streams the 
 - Finish the data-validation notebook.
 - Measure the estimator's accuracy and lag, and the simulator's real sample rate.
 
+## License
+
+The original work in this repository is under the [MIT License](LICENSE).
+
+## Third-party code
+
+- `firmware/third_party/` holds Hunter Adams's VGA driver and Bruce Land's protothreads header from the Cornell ECE 4760 course materials. They keep their own terms, and the early skeleton in `firmware/` is the only code that uses them. See [`ATTRIBUTION.md`](firmware/third_party/ATTRIBUTION.md).
+- `Data validation/sampling.py` is a sampling helper library that the notebooks import. Its source and license are still to be confirmed, and the MIT license does not cover it.
+
 ## Credits
 
 - The arousal map (`pico_sim/arousal_map.h`) was written by Claude, Anthropic's AI assistant, from the papers cited in the report. Claude also checked the Fourier-synthesis math in my notebook and helped fix the peak detector and the loop timing.
 - The EKG synthesis follows [Tamar and Al-Sulaifanie (2026)](https://doi.org/10.64362/zjse.210), implemented from the paper's equations.
 - The encoder interrupt approach comes from Group Lab 2 in ECE 5730.
 - [Teleplot](https://github.com/nesnes/teleplot) for live plotting, and the Raspberry Pi Pico C/C++ SDK.
-- `Data validation/sampling.py` is a sampling helper library that the notebooks import. Its source and license are still to be confirmed.
