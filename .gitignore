@@ -17,3 +17,7 @@ Data validation/data/
 # Teleplot / serial-capture session dumps (generated output)
 *.teleplot
 *.teleplot.csv
+
+# Local-only reference files (kept on disk, not published)
+docs/ECE_Final_Proposal.pdf
+docs/references_and_reading.md

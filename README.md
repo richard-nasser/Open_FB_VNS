@@ -15,7 +15,7 @@ This is a course project and a bench simulator, not a medical device. It has no 
 | --- | --- |
 | [`pico_sim/`](pico_sim/) | Pico A firmware. `pico_sim.c` has the encoder interrupt, the arousal drift, the main loop and the UART frames. `samplerender.h` has the EKG synthesis and the noise. `arousal_map.h` maps arousal to heart rate, variability and T/U shift. `wave.h` holds the wave table. |
 | [`Pico_Stim/`](Pico_Stim/) | Pico B firmware: frame parser, R-peak detector, heart rate and level, Teleplot output. |
-| [`docs/`](docs/) | The lab report, `wiring.md` with the as-built schematic, and the course proposal PDF. |
+| [`docs/`](docs/) | The lab report and `wiring.md` with the as-built schematic. |
 | `pico_sim/Plan simulator pico/` | Python scratch work for the Fourier EKG synthesis math (`MathNBforSynthesis.ipynb`). Not firmware. |
 | [`Data validation/`](Data%20validation/) | In-progress notebook that will test feature extraction on real, noisy EKG. It is not finished. |
 | [`firmware/`](firmware/), [`logs/`](logs/) | Early planning skeleton (superseded) and a placeholder for lab captures. |
