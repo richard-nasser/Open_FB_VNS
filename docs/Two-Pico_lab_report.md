@@ -217,13 +217,6 @@ if (level > 10) level = 10;
 
 Pico B prints Teleplot lines over USB serial: `hr`, `rmssd` and `level` once per beat after the window fills, `C`, `A` and `truth` once per truth frame, and every fourth EKG sample as `ecg`. Teleplot draws them live, so the estimated level and the hidden truth appear on the same time axis.
 
-### Limits
-
-- The level uses heart rate only. The truth values are printed for comparison and never enter the estimate.
-- A ten-beat average means the estimate lags changes in arousal by several beats.
-- Heart rate alone cannot separate arousal from other causes of a faster heart.
-- The estimator inverts the same curve that generated the signal, so a good match shows the signal chain works, not that the model is physiologically right.
-- There is no stimulation output. The board only prints a number.
 
 ## What did not work, and what I learned
 
@@ -235,17 +228,7 @@ Five things changed during the build.
 | Firmware built for the RISC-V cores | The simulator ran at about half speed: about 1.04 ms of work per sample, so the loop took 2.04 ms with its 1 ms sleep | The ARM Cortex-M33 build, about 0.05 ms of work per sample, in a loop that waits for an absolute 1 ms tick |
 | 99 harmonics, as in the source paper | More computation per sample than a recognizable EKG needs | 40 harmonics |
 | Text lines over the UART, one per sample | About 10 bytes per sample (`ecg:%.3f`), which at 1000 samples per second nearly fills the 11.52 kB/s that 115200 baud carries | Binary frames, 5 bytes per sample |
-| First link test | Both programs used UART1, but the wires were on GP0 and GP1, which belong to UART0, so Pico B printed "nothing on GP1". An old build was also still on Pico B | UART0 on both boards, and a fresh build on Pico B |
 
-Three lessons I took from it:
-
-- Measure the work per sample, not only the sample rate. The sleep in my loop hid that the RISC-V build needed over a millisecond per sample, and switching cores fixed it without tuning any code.
-- Test a new link with a plain receiver before building on it. My first test printed nothing, and the cause was a UART mismatch plus a stale build on the board.
-- Let hardware do what it can. Two 0.1 uF capacitors handle the encoder bounce, so no debounce code runs on the board. The 5 ms software lockout was only a stopgap until the capacitors came in.
-
-## Status and what comes next
-
-Both boards run together: the dial steers a hidden arousal, Pico A streams the EKG, and Pico B reports a level that I watch live next to the truth. I demonstrated this in the course's final-project demo.
 
 ### Results still to come
 
